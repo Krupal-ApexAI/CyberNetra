@@ -6,7 +6,7 @@
 <div class="section-container">
     <h2>Enterprise Knowledge Search</h2>
 
-    <form action="/search" method="GET" class="search-form-large">
+    <form action="{{ request.scope.get('root_path', '') }}/search" method="GET" class="search-form-large">
         <input type="text" name="q" value="{{ query }}" placeholder="Search queries (e.g. VPN, Audit, &lt;script&gt;alert(1)&lt;/script&gt;)" class="form-input" id="search-input">
         <button type="submit" class="btn-primary">Execute Search</button>
     </form>

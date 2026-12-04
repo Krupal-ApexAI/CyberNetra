@@ -8,7 +8,7 @@ import os
 import time
 import subprocess
 from typing import Optional
-from fastapi import APIRouter, Query, HTTPException
+from fastapi import APIRouter, Query, HTTPException, Request
 from pydantic import BaseModel
 
 router = APIRouter(prefix="/api", tags=["API"])
@@ -216,7 +216,7 @@ async def get_recent_telemetry(limit: int = Query(50, ge=1, le=200)):
 
 
 @router.post("/attack/trigger")
-async def trigger_attack(req: AttackTriggerRequest):
+async def trigger_attack(req: AttackTriggerRequest, request: Request):
     """
     Interactive Attack Console endpoint:
     Programmatically triggers one of the 6 vulnerability surfaces and returns
@@ -224,10 +224,14 @@ async def trigger_attack(req: AttackTriggerRequest):
     real security telemetry via the middleware.
     """
     import httpx
-    base = "http://127.0.0.1:" + str(os.environ.get("LAB_PORT", 9000))
+    base = "http://lab"
     attack_type = req.attack_type.lower().strip()
 
-    async with httpx.AsyncClient(timeout=10.0) as client:
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=request.app),
+        base_url=base,
+        timeout=10.0,
+    ) as client:
         try:
             if attack_type == "sqli":
                 # SQL Injection — auth bypass

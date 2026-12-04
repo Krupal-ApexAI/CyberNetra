@@ -21,7 +21,7 @@
         </div>
         {% endif %}
 
-        <form action="/auth/login" method="POST" class="auth-form" id="login-form">
+        <form action="{{ request.scope.get('root_path', '') }}/auth/login" method="POST" class="auth-form" id="login-form">
             <div class="form-group">
                 <label for="username">Username or ID:</label>
                 <input type="text" id="username" name="username" required placeholder="e.g. admin or ' or 1=1 --"

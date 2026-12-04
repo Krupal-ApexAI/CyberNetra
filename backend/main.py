@@ -60,6 +60,24 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Mount Controlled Vulnerable Lab inside the main backend so both run in one process
+_VULN_LAB_DIR = str(Path(__file__).resolve().parent / "vulnerable_lab")
+if _VULN_LAB_DIR not in sys.path:
+    sys.path.insert(0, _VULN_LAB_DIR)
+
+lab_app = None
+try:
+    # pyrefly: ignore[missing-import]
+    from app.main import app as _mounted_lab_app
+    # pyrefly: ignore[missing-import]
+    from app.services.demo_mode import demo_mode_manager as _lab_demo_manager
+    _lab_demo_manager.set_backend_app(app)
+    app.mount("/lab", _mounted_lab_app)
+    lab_app = _mounted_lab_app
+    logger.info("Mounted Controlled Vulnerable Lab at /lab")
+except Exception as _lab_err:
+    logger.warning("Could not mount Controlled Vulnerable Lab at /lab: %s", _lab_err)
+
 # In-memory application state
 CURRENT_SCENARIO = "normal"
 
@@ -641,6 +659,22 @@ _LAB_BUFFER_MAX = 200
 _LAB_URL = os.environ.get("LAB_URL", "http://127.0.0.1:9000")
 
 
+def _get_lab_client(timeout: float = 5.0):
+    """Return an httpx.AsyncClient targeting the mounted lab_app in-process, or _LAB_URL."""
+    import httpx
+    if lab_app is not None:
+        return httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=lab_app),
+            base_url="http://lab",
+            timeout=timeout,
+        )
+    return httpx.AsyncClient(timeout=timeout)
+
+
+def _get_lab_base_url() -> str:
+    return "http://lab" if lab_app is not None else _LAB_URL
+
+
 @app.post("/api/lab/ingest")
 async def ingest_lab_logs(payload: Dict[str, Any]):
     """
@@ -746,14 +780,15 @@ async def get_lab_status():
     Check if the Vulnerable Lab is running and return its status.
     Proxies to the lab's /lab/status endpoint.
     """
-    import httpx
+    base = _get_lab_base_url()
     try:
-        async with httpx.AsyncClient(timeout=3.0) as client:
-            r = await client.get(f"{_LAB_URL}/lab/status")
+        async with _get_lab_client(timeout=3.0) as client:
+            r = await client.get(f"{base}/lab/status")
             if r.status_code == 200:
                 data = r.json()
                 data["connection"] = "connected"
-                data["lab_url"] = _LAB_URL
+                data["lab_url"] = "/lab" if lab_app is not None else _LAB_URL
+                data["mounted"] = lab_app is not None
                 data["buffered_events"] = len(_lab_event_buffer)
                 return data
     except Exception:
@@ -762,9 +797,10 @@ async def get_lab_status():
     return {
         "connection": "disconnected",
         "status": "offline",
-        "lab_url": _LAB_URL,
+        "lab_url": "/lab" if lab_app is not None else _LAB_URL,
+        "mounted": lab_app is not None,
         "buffered_events": len(_lab_event_buffer),
-        "message": "Vulnerable Lab is not responding. Start it with: python -m uvicorn app.main:app --host 127.0.0.1 --port 9000",
+        "message": "Vulnerable Lab is not responding.",
     }
 
 
@@ -774,10 +810,10 @@ async def get_lab_demo_mode():
     Proxy GET /api/demo-mode to Vulnerable Lab.
     Returns the current Demo Mode state, events sent, events queued, and connection health.
     """
-    import httpx
+    base = _get_lab_base_url()
     try:
-        async with httpx.AsyncClient(timeout=3.0) as client:
-            r = await client.get(f"{_LAB_URL}/api/demo-mode")
+        async with _get_lab_client(timeout=3.0) as client:
+            r = await client.get(f"{base}/api/demo-mode")
             if r.status_code == 200:
                 return r.json()
     except Exception as e:
@@ -786,11 +822,11 @@ async def get_lab_demo_mode():
     return {
         "enabled": False,
         "cybernetra_connected": False,
-        "cybernetra_api": "http://127.0.0.1:8000",
+        "cybernetra_api": "in-process" if lab_app is not None else "http://127.0.0.1:8000",
         "telemetry_status": "OFFLINE",
         "events_sent": 0,
         "events_queued": 0,
-        "error": "Vulnerable Lab is not responding on port 9000",
+        "error": "Vulnerable Lab is not responding",
     }
 
 
@@ -800,18 +836,18 @@ async def toggle_lab_demo_mode(payload: Dict[str, Any]):
     Proxy POST /api/demo-mode to Vulnerable Lab.
     Enables or disables CyberNetra Demo Mode remotely.
     """
-    import httpx
+    base = _get_lab_base_url()
     enabled = bool(payload.get("enabled", False))
     try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            r = await client.post(f"{_LAB_URL}/api/demo-mode", json={"enabled": enabled})
+        async with _get_lab_client(timeout=5.0) as client:
+            r = await client.post(f"{base}/api/demo-mode", json={"enabled": enabled})
             if r.status_code == 200:
                 return r.json()
     except Exception as e:
         logger.error("Failed to toggle lab demo-mode: %s", e)
         raise HTTPException(
             status_code=502,
-            detail=f"Failed to communicate with Vulnerable Lab at {_LAB_URL}: {str(e)}"
+            detail=f"Failed to communicate with Vulnerable Lab: {str(e)}"
         )
 
     return {"enabled": enabled, "status": "error"}
@@ -823,17 +859,17 @@ async def reset_lab_demo_mode():
     Proxy POST /api/demo-mode/reset to Vulnerable Lab.
     Resets the demo session counters and flushes queued telemetry buffer.
     """
-    import httpx
+    base = _get_lab_base_url()
     try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            r = await client.post(f"{_LAB_URL}/api/demo-mode/reset")
+        async with _get_lab_client(timeout=5.0) as client:
+            r = await client.post(f"{base}/api/demo-mode/reset")
             if r.status_code == 200:
                 return r.json()
     except Exception as e:
         logger.error("Failed to reset lab demo-mode: %s", e)
         raise HTTPException(
             status_code=502,
-            detail=f"Failed to communicate with Vulnerable Lab at {_LAB_URL}: {str(e)}"
+            detail=f"Failed to communicate with Vulnerable Lab: {str(e)}"
         )
 
     return {"status": "error"}
@@ -846,7 +882,6 @@ async def trigger_lab_attack(payload: Dict[str, Any]):
     then execute the full CyberNetra ML classification pipeline and Gemini AI explanation.
     Returns the raw lab result, ML predictions, and Gemini AI security analysis.
     """
-    import httpx
     from datetime import datetime, timezone
     from backend.services.predictor import predict_batch
     from backend.services.gemini_service import get_gemini_explanation, _fallback_explanation
@@ -856,17 +891,18 @@ async def trigger_lab_attack(payload: Dict[str, Any]):
         raise HTTPException(status_code=400, detail="Missing 'attack_type' field.")
 
     # 1. Trigger the attack in the Vulnerable Lab
+    base = _get_lab_base_url()
     try:
-        async with httpx.AsyncClient(timeout=15.0) as client:
+        async with _get_lab_client(timeout=15.0) as client:
             r = await client.post(
-                f"{_LAB_URL}/api/attack/trigger",
+                f"{base}/api/attack/trigger",
                 json={"attack_type": attack_type},
             )
             lab_result = r.json()
     except Exception as e:
         raise HTTPException(
             status_code=502,
-            detail=f"Failed to reach Vulnerable Lab at {_LAB_URL}: {str(e)}. Ensure the lab is running on port 9000.",
+            detail=f"Failed to reach Vulnerable Lab: {str(e)}",
         )
 
     # 2. Map the attack into high-fidelity UNSW-NB15 telemetry event

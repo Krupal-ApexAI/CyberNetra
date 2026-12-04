@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { API_BASE } from '../services/api';
 import {
   FlaskConical,
   Shield,
@@ -314,7 +315,7 @@ export default function VulnerableLab() {
             Refresh
           </button>
           <a
-            href="http://127.0.0.1:9000"
+            href={`${API_BASE}/lab/`}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-50 border border-violet-200 text-xs font-medium text-violet-700 hover:bg-violet-100 shadow-xs cursor-pointer transition-colors"
@@ -443,7 +444,7 @@ export default function VulnerableLab() {
               <div>
                 <p className="text-sm font-semibold text-emerald-800">Lab Connected & Active</p>
                 <p className="text-xs text-emerald-600">
-                  Port 9000 • Uptime: {Math.round((labStatus?.uptime_seconds || 0) / 60)}min •{' '}
+                  {labStatus?.mounted ? 'Mounted at /lab' : 'Port 9000'} • Uptime: {Math.round((labStatus?.uptime_seconds || 0) / 60)}min •{' '}
                   {labStatus?.total_events || 0} events captured
                 </p>
               </div>
@@ -456,7 +457,7 @@ export default function VulnerableLab() {
               <div>
                 <p className="text-sm font-semibold text-red-800">Lab Disconnected</p>
                 <p className="text-xs text-red-600">
-                  Start the lab: <code className="bg-red-100 px-1.5 py-0.5 rounded text-[11px]">python -m uvicorn app.main:app --port 9000</code>
+                  Ensure the backend is running (lab is mounted at <code className="bg-red-100 px-1.5 py-0.5 rounded text-[11px]">/lab</code>)
                 </p>
               </div>
             </>

@@ -4,7 +4,7 @@
  * Includes intelligent graceful fallbacks for connection drops / startup phases.
  */
 
-const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000';
+export const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000';
 
 // Fallback datasets for offline / backend startup scenario
 const FALLBACK_DATA = {

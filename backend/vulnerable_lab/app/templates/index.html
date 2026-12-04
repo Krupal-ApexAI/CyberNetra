@@ -13,7 +13,7 @@
     <div class="card">
         <h3>Enterprise Document Search</h3>
         <p>Query company network policies, financial reports, and infrastructure secrets.</p>
-        <form action="/search" method="GET" class="search-form">
+        <form action="{{ request.scope.get('root_path', '') }}/search" method="GET" class="search-form">
             <input type="text" name="q" placeholder="Search resources or SQL payload..." class="form-input" id="home-search-input">
             <button type="submit" class="btn-primary">Search</button>
         </form>
@@ -22,7 +22,7 @@
     <div class="card">
         <h3>Staff Authentication Portal</h3>
         <p>Access employee accounts or test authentication handling and credential spraying.</p>
-        <a href="/auth/login" class="btn-secondary">Open Login Portal &rarr;</a>
+        <a href="{{ request.scope.get('root_path', '') }}/auth/login" class="btn-secondary">Open Login Portal &rarr;</a>
     </div>
 
     <div class="card">
@@ -182,7 +182,7 @@
         responseEl.textContent = '';
 
         try {
-            const res = await fetch(`/api/attack/trigger`, {
+            const res = await fetch(`${LAB_ROOT}/api/attack/trigger`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ attack_type: type })

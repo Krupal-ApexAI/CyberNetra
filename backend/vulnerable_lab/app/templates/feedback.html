@@ -16,7 +16,7 @@
     <div class="grid-layout">
         <div class="card">
             <h3>📝 Submit Note</h3>
-            <form action="/feedback" method="POST" class="auth-form" id="feedback-form">
+            <form action="{{ request.scope.get('root_path', '') }}/feedback" method="POST" class="auth-form" id="feedback-form">
                 <div class="form-group">
                     <label for="author">Your Name / Handle:</label>
                     <input type="text" id="author" name="author" class="form-input" placeholder="e.g. Alice or <script>...">

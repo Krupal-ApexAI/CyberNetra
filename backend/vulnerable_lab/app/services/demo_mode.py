@@ -34,6 +34,24 @@ class DemoModeManager:
         self.queue: deque = deque(maxlen=_MAX_QUEUE_LEN)
         self._lock = asyncio.Lock()
         self._worker_task: asyncio.Task = None
+        self._backend_app = None
+
+    def set_backend_app(self, app):
+        """Register the host CyberNetra FastAPI app for in-process ASGI calls."""
+        self._backend_app = app
+
+    def _get_backend_client(self, timeout: float = 2.0):
+        import httpx
+        if self._backend_app is not None:
+            return httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=self._backend_app),
+                base_url="http://cybernetra",
+                timeout=timeout,
+            )
+        return httpx.AsyncClient(timeout=timeout)
+
+    def _get_backend_base(self) -> str:
+        return "http://cybernetra" if self._backend_app is not None else CYBERNETRA_API
 
     def is_enabled(self) -> bool:
         return self.enabled
@@ -46,17 +64,16 @@ class DemoModeManager:
             return self.cybernetra_connected
 
         self.last_health_check = now
+        base = self._get_backend_base()
         try:
-            import httpx
-            async with httpx.AsyncClient(timeout=2.0) as client:
-                r = await client.get(f"{CYBERNETRA_API}/api/system-health")
+            async with self._get_backend_client(timeout=2.0) as client:
+                r = await client.get(f"{base}/api/system-health")
                 self.cybernetra_connected = (r.status_code == 200)
         except Exception:
             # Fallback check to /api/network-stats or /api/lab/status
             try:
-                import httpx
-                async with httpx.AsyncClient(timeout=2.0) as client:
-                    r = await client.get(f"{CYBERNETRA_API}/api/network-stats")
+                async with self._get_backend_client(timeout=2.0) as client:
+                    r = await client.get(f"{base}/api/network-stats")
                     self.cybernetra_connected = (r.status_code == 200)
             except Exception:
                 self.cybernetra_connected = False
@@ -77,7 +94,7 @@ class DemoModeManager:
         return {
             "enabled": self.enabled,
             "cybernetra_connected": connected,
-            "cybernetra_api": CYBERNETRA_API,
+            "cybernetra_api": "in-process" if self._backend_app is not None else CYBERNETRA_API,
             "telemetry_status": telemetry_status,
             "events_sent": self.events_sent,
             "events_queued": len(self.queue),
@@ -143,9 +160,10 @@ class DemoModeManager:
                 continue
 
             try:
-                async with httpx.AsyncClient(timeout=10.0) as client:
+                base = self._get_backend_base()
+                async with self._get_backend_client(timeout=10.0) as client:
                     res = await client.post(
-                        f"{CYBERNETRA_API}/api/lab/ingest",
+                        f"{base}/api/lab/ingest",
                         json={"entries": batch},
                     )
                     if res.status_code in (200, 201):

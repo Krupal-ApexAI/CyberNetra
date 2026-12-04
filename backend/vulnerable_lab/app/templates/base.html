@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="CyberNetra Controlled Vulnerable Web Lab — Isolated security testing sandbox for AI-powered threat detection.">
     <title>{% block title %}Apex Enterprise Portal{% endblock %} | CyberNetra Lab</title>
-    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="{{ request.scope.get('root_path', '') }}/static/css/style.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -16,15 +16,15 @@
         <div class="nav-container">
             <div class="brand">
                 <svg class="brand-shield-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                <a href="/" class="brand-name">Apex Enterprise Portal</a>
+                <a href="{{ request.scope.get('root_path', '') }}/" class="brand-name">Apex Enterprise Portal</a>
                 <span class="badge-lab">Sandbox</span>
             </div>
             <nav class="nav-links">
-                <a href="/">Home</a>
-                <a href="/search">Search</a>
-                <a href="/feedback">Feedback</a>
-                <a href="/admin">Admin Area</a>
-                <a href="/auth/login" class="btn-login">Staff Login</a>
+                <a href="{{ request.scope.get('root_path', '') }}/">Home</a>
+                <a href="{{ request.scope.get('root_path', '') }}/search">Search</a>
+                <a href="{{ request.scope.get('root_path', '') }}/feedback">Feedback</a>
+                <a href="{{ request.scope.get('root_path', '') }}/admin">Admin Area</a>
+                <a href="{{ request.scope.get('root_path', '') }}/auth/login" class="btn-login">Staff Login</a>
             </nav>
         </div>
     </header>
@@ -59,9 +59,11 @@
         }
 
         // ── API Fetch Helper ──
+        const LAB_ROOT = "{{ request.scope.get('root_path', '') }}";
         async function labFetch(url, options = {}) {
+            const target = url.startsWith('/') ? `${LAB_ROOT}${url}` : url;
             try {
-                const res = await fetch(url, {
+                const res = await fetch(target, {
                     headers: { 'Content-Type': 'application/json', ...options.headers },
                     ...options
                 });
