@@ -3,7 +3,7 @@ echo ============================================
 echo   CyberNetra Controlled Vulnerable Lab
 echo   Port 9000 - Isolated Security Sandbox
 echo ============================================
-cd /d "%~dp0vulnerable_lab"
+cd /d "%~dp0backend\vulnerable_lab"
 pip install -r requirements.txt --quiet 2>nul
 if not exist .env (
     if exist .env.example copy .env.example .env
