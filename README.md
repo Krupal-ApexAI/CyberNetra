@@ -12,6 +12,7 @@
 [![MITRE ATT&CK](https://img.shields.io/badge/Framework-MITRE%20ATT%26CK-red.svg?style=flat)](https://attack.mitre.org/)
 [![SIH 2026](https://img.shields.io/badge/Hackathon-SIH%202026%20%7C%20NTRO-orange.svg?style=flat)](https://sih.gov.in)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
+[![CI](https://github.com/Krupal-ApexAI/CyberNetra/actions/workflows/ci.yml/badge.svg)](https://github.com/Krupal-ApexAI/CyberNetra/actions/workflows/ci.yml)
 
 ---
 
@@ -85,7 +86,7 @@ Combined with an **Explainable AI (XAI)** engine and **Google Gemini GenAI Copil
   - Direct upload of `.pkl` estimators (`POST /api/model/upload`).
   - Drop `.pkl` files into the registry and hot-reload them dynamically with zero server downtime (`POST /api/model/reload`).
   - Timestamped model versioning with 1-click rollback (`POST /api/model/rollback/{id}`).
-- **Controlled Vulnerable Web Lab (`vulnerable_lab/`)**: Independent sandbox on port `9000` simulating 6 exploit surfaces (SQLi, XSS, Path Traversal, Command Injection, Brute Force, DoS) and streaming telemetry to CyberNetra.
+- **Controlled Vulnerable Web Lab (`backend/vulnerable_lab/`)**: Independent sandbox on port `9000` simulating 6 exploit surfaces (SQLi, XSS, Path Traversal, Command Injection, Brute Force, DoS) and streaming telemetry to CyberNetra.
 
 ---
 
@@ -124,12 +125,17 @@ CyberNetra/
 │   │   ├── forecast_engine.py          # Predictive kill-chain transition forecaster
 │   │   ├── risk_calculator.py          # Composite threat scoring engine (0-100)
 │   │   └── explainability_engine.py    # Dual-wing XAI engine & playbooks
-│   └── data/
-│       ├── simulated_traffic.json      # Multi-scenario network telemetry
-│       ├── datasets/                   # Benchmark datasets
-│       └── uploads/                    # User uploaded training datasets
+│   ├── data/
+│   │   ├── simulated_traffic.json      # Multi-scenario network telemetry
+│   │   ├── datasets/                   # Benchmark datasets
+│   │   └── uploads/                    # User uploaded training datasets
+│   └── vulnerable_lab/                 # Isolated Controlled Vulnerable Web Application (Port 9000)
+│       ├── app/                        # FastAPI sandbox application
+│       ├── logs/access.log             # Structured JSON security telemetry
+│       ├── test_scenarios.py           # Automated exploit test runner
+│       └── send_logs.py                # Telemetry forwarder to CyberNetra
 │
-├── frontend/
+└── frontend/
 │   ├── src/
 │   │   ├── App.jsx                     # Dashboard state and layout
 │   │   ├── index.css                   # Cybernetic dark-mode styling
@@ -146,12 +152,6 @@ CyberNetra/
 │   │       └── ModelRegistryView.jsx   # Model training, upload & hot-reload hub
 │   ├── package.json
 │   └── vite.config.js
-│
-└── vulnerable_lab/                     # Isolated Controlled Vulnerable Web Application (Port 9000)
-    ├── app/                            # FastAPI sandbox application
-    ├── logs/access.log                 # Structured JSON security telemetry
-    ├── test_scenarios.py               # Automated exploit test runner
-    └── send_logs.py                    # Telemetry forwarder to CyberNetra
 ```
 
 ---
@@ -196,15 +196,15 @@ npm run dev -- --host
 ### 3. Controlled Vulnerable Lab (Port 9000)
 
 ```bash
-# In a new terminal
-cd vulnerable_lab
-pip install -r requirements.txt
+# In a new terminal, from the repository root
+pip install -r backend/vulnerable_lab/requirements.txt
+cd backend/vulnerable_lab
 python -m uvicorn app.main:app --host 127.0.0.1 --port 9000 --reload
 ```
 
 - Lab Web Portal: `http://localhost:9000`
-- Trigger Automated Exploits: `python vulnerable_lab/test_scenarios.py`
-- Stream Telemetry to CyberNetra: `python vulnerable_lab/send_logs.py`
+- Trigger Automated Exploits: `python backend/vulnerable_lab/test_scenarios.py`
+- Stream Telemetry to CyberNetra: `python backend/vulnerable_lab/send_logs.py`
 
 ---
 
