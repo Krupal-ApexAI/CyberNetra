@@ -228,6 +228,3 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 9000 --reload
 
 ---
 
-## License
-
-This project is developed for the **Smart India Hackathon (SIH 2026)** under the MIT License.
